@@ -56,3 +56,46 @@ def im_convert(tensor):
     image = image + torch.tensor([0.485, 0.456, 0.406]).view(3, 1, 1)
     image = image.clamp(0, 1)  # degerleri 0-1 arasina sikistirma
     return image.permute(1, 2, 0).numpy()  # (3, H, W) -> (H, W, 3)
+
+# gram matrisi yani stil benzerligi olcutu
+def gram_matrix(tensor):
+    """
+    (C, H, W) -> (C, H*W) = A, A x A.T = gram matrix
+    """
+    _, d, h, w = tensor.size()
+    tensor = tensor.view(d, h * w)
+    return torch.mm(tensor, tensor.t())
+
+
+# oznitelik cikarici model (vgg19)
+class VGGFeatures(nn.Module):
+    """
+    imagenet ile pre trained yapilan vgg19dan hem icerik hem stik bilgisini cekelim
+    """
+
+    def __init__(self):
+        super(VGGFeatures, self).__init__()
+
+        # sadece ilk 29 katmani (conv5_1 dahil) yeterli
+        self.vgg = models.vgg19(pretrained=True).features[:29].to(device).eval()
+        for param in self.vgg.parameters():
+            param.requires_grad = False  # agirliklari sabit tut
+
+        # katman isim eslestirmesi
+        self.layers = {
+            "0": "conv1_1",
+            "5": "conv2_1",
+            "10": "conv3_1",
+            "19": "conv4_1",
+            "21": "conv4_2",  # icerik icin
+            "28": "conv5_1",
+        }
+
+    def forward(self, x):
+        features = {}
+        for name, layer in self.vgg._modules.items():
+            x = layer(x)
+            if name in self.layers:  # ilgilendigimiz katmansa kaydet
+                features[self.layers[name]] = x
+
+        return features
