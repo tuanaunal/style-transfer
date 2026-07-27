@@ -1,0 +1,48 @@
+# ==========================================
+# Python & Virtual Environments
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+env/
+.env
+
+# ==========================================
+# IDE & Editors
+# ==========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# ==========================================
+# Neural Style Transfer - Datasets & Weights
+# ==========================================
+# Büyük model ağırlık dosyaları
+*.pth
+*.pt
+*.onnx
+*.bin
+*.ckpt
+*.safetensors
+
+# Test veya eğitim için indirilen büyük veri setleri / geçici görseller
+data/
+datasets/
+outputs/
+results/
+temp/
+
+# Bireysel test görsellerini hariç tutmak istersen (örn: input/ klasöründeki büyük dosyalar)
+# input/*.jpg
+# input/*.png
+
+# ==========================================
+# Jupyter Notebooks & OS Files
+# ==========================================
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
