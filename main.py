@@ -77,7 +77,7 @@ class VGGFeatures(nn.Module):
         super(VGGFeatures, self).__init__()
 
         # sadece ilk 29 katmani (conv5_1 dahil) yeterli
-        self.vgg = models.vgg19(pretrained=True).features[:29].to(device).eval()
+        self.vgg = models.vgg19(weights=models.VGG19_Weights.DEFAULT).features[:29].to(device).eval()
         for param in self.vgg.parameters():
             param.requires_grad = False  # agirliklari sabit tut
 
@@ -99,3 +99,64 @@ class VGGFeatures(nn.Module):
                 features[self.layers[name]] = x
 
         return features
+
+    # stil transferi dongusu tamamla
+
+def run_style_transfer(
+    content_img,  # cevirmek istedigimiz goruntu yani icerik
+    style_img,    # stilini kullanmak istedigimiz goruntu
+    steps=2000,   # iterasyon sayisi (test icin 2, tam egitim icin 1000-2000 yapabilirsin)
+    style_weight=1e6,  # stil kaybi katsayisi
+    content_weight=1,  # icerik kaybi katsayisi
+):
+    # hedef tensoru icerik gorselinden kopyala ve optimize edilecek degisken yapalim
+    target = content_img.clone().requires_grad_(True).to(device)
+    optimizer = optim.Adam([target], lr=0.003)
+    model = VGGFeatures()  # sabit feature cikarici
+
+    for step in tqdm(range(steps)):
+        target_features = model(target)  # guncel hedef
+        content_features = model(content_img)  # icerik referansi
+        style_features = model(style_img)  # sabit stil referansi
+
+        # icerik kaybi - yalnizca conv4_2 activasyonlar
+        content_loss = torch.mean((target_features["conv4_2"] - content_features["conv4_2"]) ** 2)
+
+        # stil kaybi: secili her katman icin gram matrisi uzakligi bulalim
+        style_loss = 0
+        for layer in ["conv1_1", "conv2_1", "conv3_1", "conv4_1", "conv5_1"]:
+            target_feat = target_features[layer]
+            style_feat = style_features[layer]
+
+            # Burada target_features yerine target_feat kullanıyoruz:
+            target_gram = gram_matrix(target_feat)
+            style_gram = gram_matrix(style_feat)
+
+            layer_loss = torch.mean((target_gram - style_gram) ** 2)
+            style_loss += layer_loss
+            
+        # toplam kayip
+        total_loss = content_weight * content_loss + style_weight * style_loss
+
+        optimizer.zero_grad()
+        total_loss.backward()  # geri yayilim target tensoru (parametreleri) guncelle
+        optimizer.step()
+
+        if step % 500 == 0:
+            print(f"Step: {step}, total loss: {total_loss.item():.2f}")
+
+    return target
+
+
+# uygulama
+content = load_image("content.jpg")
+style = load_image("style.png", shape=tuple(content.shape[-2:]))  # stil gorseli (ayni HxW)
+
+output = run_style_transfer(content, style)
+
+# sonucu gorsellestir
+plt.figure(figsize=(10, 5))
+plt.imshow(im_convert(output))
+plt.title("stil transfer sonucu")
+plt.axis("off")
+plt.show()
